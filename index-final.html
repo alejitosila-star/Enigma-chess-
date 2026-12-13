@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0f172a">
+<link rel="manifest" href="manifest-final.json">
+<link rel="icon" type="image/svg+xml" href="icon-final.svg">
+<link rel="apple-touch-icon" href="icon-final.svg">
+<title>Enigma Chess</title>
+<link rel="stylesheet" href="style-final.css">
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+</head>
+<body>
+<div id="setup" class="cu">
+  <h1 style="color:var(--a);margin:0">ENIGMA CHESS</h1>
+  <div class="grid-2" style="width:100%;max-width:400px">
+    <button id="m-loc" class="tc-btn sel-tc">Mismo Dispositivo</button>
+    <button id="m-rem" class="tc-btn">Online en Vivo (P2P)</button>
+  </div>
+  <div id="rem-box" class="hd" style="width:100%;max-width:400px;display:none;flex-direction:column;gap:8px;background:var(--p);padding:12px;border-radius:6px;border:1px solid var(--b)">
+    <div style="font-size:.78rem;color:var(--m)">Conexión directa en tiempo real sin copiar códigos por turno:</div>
+    <div class="grid-2">
+      <button id="r-w" class="tc-btn sel-tc">Crear Sala (Blancas)</button>
+      <button id="r-b" class="tc-btn">Unirse a Sala (Negras)</button>
+    </div>
+    <div id="host-ui" style="display:flex;flex-direction:column;gap:5px">
+      <div style="font-size:.75rem;color:var(--w)">Comparte este ID de Sala con tu amigo:</div>
+      <div style="display:flex;gap:6px"><input id="my-id" readonly value="Generando ID..." class="mono-up"><button id="cpy-id" class="sec">Copiar</button></div>
+    </div>
+    <div id="join-ui" class="hd" style="display:none;flex-direction:column;gap:5px">
+      <input id="peer-id" placeholder="Pega el ID de Sala de tu amigo..." class="mono-up">
+    </div>
+    <div id="net-st" style="font-size:.75rem;color:var(--a)">Esperando conexión...</div>
+  </div>
+  <p style="color:var(--m);max-width:440px;font-size:.82rem;margin:0">Control de tiempo estilo Chess.com:</p>
+  <div class="tc-grid" id="tc-opts">
+    <button class="tc-btn" data-m="1" data-i="0">Bala 1|0</button>
+    <button class="tc-btn" data-m="1" data-i="1">Bala 1|1</button>
+    <button class="tc-btn" data-m="3" data-i="0">Blitz 3|0</button>
+    <button class="tc-btn" data-m="3" data-i="2">Blitz 3|2</button>
+    <button class="tc-btn" data-m="5" data-i="0">Blitz 5|0</button>
+    <button class="tc-btn" data-m="10" data-i="0">Rápida 10|0</button>
+    <button class="tc-btn" data-m="15" data-i="10">Rápida 15|10</button>
+    <button class="tc-btn sel-tc" data-m="0" data-i="0" style="grid-column:span 2">Sin Reloj</button>
+  </div>
+  <button id="btn-start" style="font-size:.95rem;padding:10px 22px">Iniciar Partida</button>
+</div>
+
+<div id="curt" class="cu hd">
+  <h2 id="c-tit" style="border:none;font-size:1.1rem">CAMBIO DE TURNO</h2>
+  <p id="c-msg" style="max-width:440px;color:var(--m);font-size:.86rem;line-height:1.4"></p>
+  <button id="c-btn" style="font-size:.95rem;padding:10px 20px">Continuar</button>
+</div>
+
+<header>
+  <strong style="color:var(--a)">ENIGMA CHESS</strong>
+  <div style="display:flex;gap:6px;flex-wrap:wrap">
+    <span class="bg">Turno: <b id="h-t" style="color:var(--a)">Blancas</b></span>
+    <span class="bg">Jugada: <b id="h-m">1</b></span>
+    <span class="bg">Señuelos: <b id="h-d" style="color:var(--w)">0</b>/2</span>
+    <span class="bg">Cambio 6t: <b id="h-s" style="color:var(--w)">6</b></span>
+  </div>
+</header>
+
+<div class="ct">
+  <div class="cd">
+    <h2><span>Tablero (Perspectiva Rotatoria 180°)</span><button id="b-gh" class="sec">Borrador: OFF</button></h2>
+    <div id="clocks" class="clk hd"><span id="cw">Blancas: --:--</span><span id="cb">Negras: --:--</span></div>
+    <div id="al-box" class="al-box"></div>
+    <div id="st" class="st-box">Selecciona una pieza propia.</div>
+    <div id="g-pal" class="hd g-pal">
+      <button class="sec g-ic act" data-g="?">?</button><button class="sec g-ic" data-g="♟&#xFE0E;">♟&#xFE0E;</button>
+      <button class="sec g-ic" data-g="♞&#xFE0E;">♞&#xFE0E;</button><button class="sec g-ic" data-g="♝&#xFE0E;">♝&#xFE0E;</button>
+      <button class="sec g-ic" data-g="♜&#xFE0E;">♜&#xFE0E;</button><button class="sec g-ic" data-g="♛&#xFE0E;">♛&#xFE0E;</button>
+      <button class="sec g-ic" data-g="DEL" style="color:var(--d)">X</button>
+    </div>
+    <div id="bd" class="bd"></div>
+    <div class="btn-row">
+      <button id="b-clr" class="sec">Limpiar Borrador</button>
+      <button id="b-cb" class="sec">Libro 12 Claves</button>
+      <button id="b-key" class="sec">Mi Clave</button>
+      <button id="b-sh" class="act" disabled>Cambiar 1 Parámetro (6t)</button>
+    </div>
+    <div class="ord-box">
+      <label class="chk-lbl"><input type="checkbox" id="chk-d" style="width:auto"> Usar Señuelo (2 mensajes)</label>
+      <div class="grid-2">
+        <input id="in-r" readonly placeholder="Orden Real">
+        <input id="in-d" value="DAMA D1 H5" disabled placeholder="Orden Falsa">
+      </div>
+      <div style="display:flex;gap:6px">
+        <button id="b-go" disabled style="flex:2">Cifrar y Mover</button>
+        <button id="b-rad" class="rad" style="flex:1">Radar (2t)</button>
+      </div>
+    </div>
+  </div>
+
+  <div style="display:flex;flex-direction:column;gap:10px">
+    <div class="intel-box">
+      <b>Inteligencia de Radar:</b><div id="in-list" style="font-family:monospace;margin-top:3px">Sin pistas aún.</div>
+    </div>
+    <div class="cd">
+      <h2><span>Máquina Enigma (Probador)</span><span style="font-size:.7rem;color:var(--m)">UKW-B</span></h2>
+      <div class="grid-3">
+        <select id="e-rot"><option>I-II-III</option><option>I-III-II</option><option>II-I-III</option><option>II-III-I</option><option>III-I-II</option><option>III-II-I</option></select>
+        <input id="e-pos" maxlength="3" value="AAA" class="mono-up">
+        <input id="e-plg" placeholder="AB CD EF" class="mono-up">
+      </div>
+      <div style="display:flex;gap:6px"><input id="e-in" placeholder="Mensaje cifrado..." class="mono-up"><button id="b-run">Probar</button></div>
+      <div id="e-out" class="cx">---</div>
+    </div>
+    <div class="cd" style="flex:1">
+      <h2><span>Libreta Interceptada</span><span id="l-cnt" style="font-size:.72rem;color:var(--m)">0</span></h2>
+      <div id="log" class="lg"></div>
+    </div>
+  </div>
+</div>
+
+<div id="m-cb" class="cu hd modal-bg">
+  <div class="cd modal-card">
+    <h2><span>Libro de 12 Claves</span><button onclick="document.getElementById('m-cb').classList.add('hd')" class="sec">X</button></h2>
+    <div style="display:flex;gap:6px;align-items:center;font-size:.78rem">Turno msj: <input type="number" id="cb-t" value="1" min="1" style="width:65px"></div>
+    <table><thead><tr><th>ID</th><th>Rotores</th><th>Pos</th><th>Clavijas</th><th></th></tr></thead><tbody id="cb-tb"></tbody></table>
+  </div>
+</div>
+
+<div id="m-sh" class="cu hd modal-bg">
+  <div class="cd" style="max-width:400px;width:100%;text-align:left">
+    <h2>Cambiar 1 Parámetro (Cada 6t)</h2>
+    <select id="sh-p"><option value="rotors">Rotores</option><option value="pos">Posición Base</option><option value="plugs">Clavijas</option></select>
+    <input id="sh-v" placeholder="Nuevo valor (ej: II-I-III / XYZ / AB CD EF)" class="mono-up">
+    <div style="display:flex;gap:6px"><button onclick="document.getElementById('m-sh').classList.add('hd')" class="sec" style="flex:1">Cancelar</button><button id="sh-ok" class="act" style="flex:1">Aplicar</button></div>
+  </div>
+</div>
+
+<script src="enigma-final.js"></script>
+<script src="game-final.js"></script>
+<script>if("serviceWorker"in navigator)navigator.serviceWorker.register("./sw-final.js");</script>
+</body>
+</html>

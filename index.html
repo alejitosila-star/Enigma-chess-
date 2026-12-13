@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Enigma Chess</title>
+<meta name="theme-color" content="#0f172a">
+<link rel="manifest" href="manifest-final.json">
+<link rel="icon" href="icon-final.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-final.svg">
+<link rel="stylesheet" href="style-final.css">
+</head>
+<body>
+
+<div id="setup" class="overlay">
+  <div class="box">
+    <h1 style="margin:0 0 4px;font-size:1.55rem">♟️ ENIGMA CHESS</h1>
+    <p style="margin:0 0 14px;color:#94a3b8;font-size:.82rem">Ajedrez a ciegas con criptografía y niebla total</p>
+
+    <div class="sec-lbl">Modo de Juego</div>
+    <div class="mode-grid" style="grid-template-columns:1fr 1fr">
+      <button id="m-local" class="m-btn active" onclick="setMode('local')">📱 1 Dispositivo<br><small style="font-weight:400;font-size:.68rem">Pasa y juega</small></button>
+      <button id="m-p2p" class="m-btn" onclick="setMode('p2p')">🌐 Online en Vivo<br><small style="font-weight:400;font-size:.68rem">Estilo Chess.com</small></button>
+    </div>
+
+    <div id="p2p-box" style="display:none;background:#0f172a;padding:10px;border-radius:8px;border:1px solid #334155;margin-bottom:12px">
+      <div class="sec-lbl">Conexión Directa (2 Dispositivos)</div>
+      <div class="mode-grid" style="margin-bottom:8px">
+        <button id="p2p-w" class="m-btn active" onclick="setP2PRole('W')">⬜ Crear Sala (Blancas)</button>
+        <button id="p2p-b" class="m-btn" onclick="setP2PRole('B')">⬛ Unirse (Negras)</button>
+      </div>
+      <div id="p2p-create-ui">
+        <button class="btn-sub" onclick="hostRoom()" id="btn-host" style="margin-bottom:6px">📡 Generar Código de Sala</button>
+        <div id="room-code-display" style="display:none;text-align:center;background:#1e293b;padding:8px;border-radius:6px;border:1px dashed #3b82f6">
+          <div style="font-size:.7rem;color:#94a3b8">Comparte este código con tu amigo:</div>
+          <div id="my-room-code" style="font-size:1.3rem;font-weight:800;letter-spacing:2px;color:#60a5fa;margin:4px 0">---</div>
+          <div id="host-status" style="font-size:.72rem;color:#fbbf24">⏳ Esperando que Negras se unan...</div>
+        </div>
+      </div>
+      <div id="p2p-join-ui" style="display:none">
+        <div style="display:flex;gap:6px">
+          <input id="join-code-in" placeholder="Código (ej. EC-8A2F)" style="flex:1;padding:8px;border-radius:6px;border:1px solid #475569;background:#1e293b;color:#fff;font-family:monospace;text-transform:uppercase;text-align:center;font-weight:700">
+          <button class="btn-go" onclick="joinRoom()" style="width:auto;padding:8px 14px;font-size:.82rem">Conectar</button>
+        </div>
+        <div id="join-status" style="font-size:.72rem;color:#94a3b8;margin-top:6px;text-align:center"></div>
+      </div>
+    </div>
+
+    <div class="sec-lbl">Control de Tiempo (Estilo Chess.com)</div>
+    <div class="tc-grid">
+      <button class="tc-btn" onclick="pickTC(60,0,this)">⚡ 1 min<br><small>Bala 1|0</small></button>
+      <button class="tc-btn" onclick="pickTC(60,1,this)">⚡ 1|1<br><small>Bala</small></button>
+      <button class="tc-btn" onclick="pickTC(180,0,this)">🔥 3 min<br><small>Blitz 3|0</small></button>
+      <button class="tc-btn" onclick="pickTC(180,2,this)">🔥 3|2<br><small>Blitz</small></button>
+      <button class="tc-btn" onclick="pickTC(300,0,this)">🔥 5 min<br><small>Blitz 5|0</small></button>
+      <button class="tc-btn active" onclick="pickTC(600,0,this)">⏱️ 10 min<br><small>Rápida 10|0</small></button>
+      <button class="tc-btn" onclick="pickTC(900,10,this)">⏱️ 15|10<br><small>Rápida</small></button>
+      <button class="tc-btn" onclick="pickTC(0,0,this)">♾️ Sin Reloj<br><small>Libre</small></button>
+    </div>
+
+    <button id="btn-start-game" class="btn-go" onclick="startGame()">▶ INICIAR PARTIDA</button>
+  </div>
+</div>
+
+<div id="curtain" class="overlay" style="display:none">
+  <div class="box" style="text-align:center">
+    <h2 id="c-title" style="margin:0 0 8px">Turno de Negras</h2>
+    <p id="c-msg" style="color:#94a3b8;font-size:.85rem;margin:0 0 14px">Pasa el dispositivo al siguiente jugador.</p>
+    <div id="c-alert" class="alert-box" style="display:none"></div>
+    <button class="btn-go" onclick="openTurn()">👁️ Ver Mi Tablero</button>
+  </div>
+</div>
+
+<div id="promo-modal" class="overlay" style="display:none">
+  <div class="box" style="text-align:center;max-width:300px">
+    <h3 style="margin:0 0 10px">Coronar Peón</h3>
+    <div id="promo-choices" style="display:flex;justify-content:center;gap:10px"></div>
+  </div>
+</div>
+
+<div id="book-modal" class="overlay" style="display:none">
+  <div class="box" style="max-width:440px">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+      <strong style="font-size:.95rem">📖 Libro Oficial de 12 Claves</strong>
+      <button class="btn-sm" onclick="closeBook()">✕</button>
+    </div>
+    <p style="margin:0 0 8px;font-size:.75rem;color:#94a3b8">Toca una clave para probarla en el simulador Enigma con el ajuste de turno actual:</p>
+    <div id="book-list" class="book-grid"></div>
+  </div>
+</div>
+
+<div id="app" style="display:none">
+  <header class="top-bar">
+    <div style="display:flex;align-items:center;gap:6px">
+      <span id="turn-badge" class="badge">BLANCAS</span>
+      <span id="turn-num" style="font-size:.75rem;color:#94a3b8">T1</span>
+      <span id="net-pill" style="display:none;font-size:.68rem;background:#065f46;color:#a7f3d0;padding:2px 6px;border-radius:10px">● EN VIVO</span>
+    </div>
+    <div class="clocks">
+      <div id="clk-top" class="clk">10:00</div>
+      <div id="clk-bot" class="clk active">10:00</div>
+    </div>
+    <button class="btn-sm" onclick="location.reload()" title="Nueva partida">↺</button>
+  </header>
+
+  <div id="alert-banner" class="alert-box" style="display:none;margin:6px 8px 0"></div>
+
+  <main class="main-wrap">
+    <section class="board-col">
+      <div class="mode-tabs">
+        <button id="tab-move" class="t-btn active" onclick="setBoardTool('move')">♟️ Mis Piezas</button>
+        <button id="tab-ghost" class="t-btn" onclick="setBoardTool('ghost')">👻 Marcadores Borrador</button>
+      </div>
+
+      <div id="ghost-bar" class="ghost-bar" style="display:none">
+        <button class="g-pick active" onclick="pickGhost('?',this)">?</button>
+        <button class="g-pick" onclick="pickGhost('P',this)">♟</button>
+        <button class="g-pick" onclick="pickGhost('N',this)">♞</button>
+        <button class="g-pick" onclick="pickGhost('B',this)">♝</button>
+        <button class="g-pick" onclick="pickGhost('R',this)">♜</button>
+        <button class="g-pick" onclick="pickGhost('Q',this)">♛</button>
+        <button class="g-pick" onclick="pickGhost('K',this)">♚</button>
+        <button class="g-pick" onclick="clearGhosts()" style="color:#f87171">🗑</button>
+      </div>
+
+      <div id="board" class="board"></div>
+      <div id="status-bar" class="status-bar">Selecciona una pieza propia o arrástrala para mover.</div>
+    </section>
+
+    <section class="intel-col">
+      <div class="card">
+        <div class="card-hd">
+          <span>🔐 Mi Máquina Enigma</span>
+          <span id="my-key-id" class="tag">CLAVE</span>
+        </div>
+        <div id="my-enigma-info" style="font-size:.76rem;color:#cbd5e1;margin-bottom:6px"></div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          <button id="btn-radar" class="btn-sub" onclick="useRadar()">📡 Radar (Gasta Turno)</button>
+          <button id="btn-rotate" class="btn-sub" onclick="rotateOneParam()" style="display:none">🔄 Cambiar 1 Parámetro</button>
+        </div>
+        <div id="radar-clues" style="font-size:.74rem;color:#38bdf8;margin-top:6px"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-hd">
+          <span>🎭 Señuelo Táctico (<span id="decoy-cnt">0</span>/2)</span>
+          <label style="font-size:.74rem;display:flex;align-items:center;gap:4px;cursor:pointer">
+            <input type="checkbox" id="use-decoy" onchange="toggleDecoyInput()"> Activar
+          </label>
+        </div>
+        <div id="decoy-box" style="display:none;margin-top:6px">
+          <input id="decoy-txt" placeholder="Jugada falsa ej: DAMA D1 H5" style="width:100%;box-sizing:border-box;padding:6px;border-radius:6px;border:1px solid #475569;background:#0f172a;color:#fff;font-size:.78rem;text-transform:uppercase">
+        </div>
+        <div style="font-size:.68rem;color:#94a3b8;margin-top:4px">+1 cada 5 turnos • +1 cada 3 capturas</div>
+      </div>
+
+      <div class="card">
+        <div class="card-hd">
+          <span>🕵️ Probador Enigma (Descifrar)</span>
+          <button class="btn-sm" onclick="openBook()">📖 Libro (12)</button>
+        </div>
+        <div class="enigma-row">
+          <select id="t-rot" onchange="runTestEnigma()">
+            <option>I-II-III</option><option>I-III-II</option>
+            <option>II-I-III</option><option>II-III-I</option>
+            <option>III-I-II</option><option>III-II-I</option>
+          </select>
+          <input id="t-pos" maxlength="3" value="AAA" oninput="this.value=this.value.toUpperCase();runTestEnigma()" style="width:46px;text-align:center;text-transform:uppercase">
+          <input id="t-plug" placeholder="Clavijas ej: AB CD EF" oninput="this.value=this.value.toUpperCase();runTestEnigma()" style="flex:1;text-transform:uppercase">
+        </div>
+        <input id="t-cipher" placeholder="Pega código interceptado aquí..." oninput="this.value=this.value.toUpperCase();runTestEnigma()" style="width:100%;box-sizing:border-box;padding:6px;border-radius:6px;border:1px solid #475569;background:#0f172a;color:#fbbf24;font-family:monospace;font-size:.82rem;margin-top:6px">
+        <div id="t-out" style="margin-top:6px;padding:6px;background:#0f172a;border-radius:6px;font-family:monospace;font-size:.82rem;color:#34d399;min-height:18px">Resultado: ---</div>
+      </div>
+
+      <div class="card" style="flex:1;display:flex;flex-direction:column">
+        <div class="card-hd">
+          <span>📒 Libreta de Mensajes Interceptados</span>
+          <span id="msg-cnt" style="font-size:.72rem;color:#94a3b8">0</span>
+        </div>
+        <div id="msg-log" class="msg-log">
+          <div style="color:#64748b;font-size:.76rem;text-align:center;padding:12px">Aún no hay transmisiones enemigas interceptadas.</div>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="enigma-final.js"></script>
+<script src="game-final.js"></script>
+<script>
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw-final.js').catch(() => {});
+}
+</script>
+</body>
+</html>
